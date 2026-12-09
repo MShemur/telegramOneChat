@@ -78,20 +78,19 @@ class OneChatApp : Application() {
     /** Non-null while an update is downloading (0..1). */
     val updateProgress = MutableStateFlow<Float?>(null)
 
-    private var lastCheck = 0L
+    private var checking = false
 
     private fun say(msg: String) = Toast.makeText(this, msg, Toast.LENGTH_LONG).show()
 
-    /** [manual]: user asked (always checks, reports "up to date" and errors); otherwise at most every 6 hours, silent. */
+    /** [manual]: user asked (reports "up to date" and errors); otherwise silent. Called on every resume and every 5 min. */
     fun checkUpdate(manual: Boolean) {
         val token = prefs.ghToken
         if (token.isBlank()) {
             if (manual) say("Укажите GitHub-токен")
             return
         }
-        val now = System.currentTimeMillis()
-        if (!manual && now - lastCheck < 6 * 3600_000L) return
-        lastCheck = now
+        if (checking && !manual) return
+        checking = true
         appScope.launch {
             try {
                 val r = withContext(Dispatchers.IO) { Updater.latest(token) }
@@ -106,6 +105,8 @@ class OneChatApp : Application() {
             } catch (e: Exception) {
                 Log.e("OneChat.Update", "check failed", e)
                 if (manual) say(e.message ?: "Ошибка проверки обновлений")
+            } finally {
+                checking = false
             }
         }
     }

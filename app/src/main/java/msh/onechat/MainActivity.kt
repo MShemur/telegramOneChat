@@ -18,6 +18,10 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.lifecycleScope
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import msh.onechat.ui.ApiKeysScreen
 import msh.onechat.ui.AuthScreen
 import msh.onechat.ui.ChatPickerScreen
@@ -41,9 +45,26 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-    override fun onStart() {
-        super.onStart()
-        (application as OneChatApp).checkUpdate(manual = false)
+    private var updateJob: Job? = null
+
+    /** Like LangUp: look for a new version every time the app comes to the screen, then every 5 minutes. */
+    override fun onResume() {
+        super.onResume()
+        val app = application as OneChatApp
+        app.checkUpdate(manual = false)
+        updateJob?.cancel()
+        updateJob = lifecycleScope.launch {
+            while (true) {
+                delay(5 * 60_000L)
+                app.checkUpdate(manual = false)
+            }
+        }
+    }
+
+    override fun onPause() {
+        updateJob?.cancel()
+        updateJob = null
+        super.onPause()
     }
 }
 
