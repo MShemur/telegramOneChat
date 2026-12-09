@@ -65,14 +65,14 @@ fun UpdateDialog(app: OneChatApp, onClose: () -> Unit) {
                 Text("Установлена версия ${Updater.currentName(ctx)}", style = MaterialTheme.typography.bodyMedium)
                 Spacer(Modifier.height(8.dp))
                 Text(
-                    "Репозиторий ${Updater.REPO} приватный, поэтому нужен GitHub-токen (fine-grained) с доступом " +
-                        "к этому репозиторию и правом Contents: Read-only.",
+                    "Обновления берутся из релизов ${Updater.REPO}. Токен нужен, только если репозиторий приватный " +
+                        "(fine-grained, доступ к этому репозиторию, Contents: Read-only). Иначе оставьте поле пустым.",
                     style = MaterialTheme.typography.bodySmall,
                 )
                 Spacer(Modifier.height(8.dp))
                 OutlinedTextField(
                     value = token, onValueChange = { token = it.trim() },
-                    label = { Text("GitHub-токен") }, singleLine = true,
+                    label = { Text("GitHub-токен (необязательно)") }, singleLine = true,
                     visualTransformation = PasswordVisualTransformation(),
                     modifier = Modifier.fillMaxWidth(),
                 )

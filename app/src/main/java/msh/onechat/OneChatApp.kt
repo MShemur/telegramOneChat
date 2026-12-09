@@ -84,11 +84,7 @@ class OneChatApp : Application() {
 
     /** [manual]: user asked (reports "up to date" and errors); otherwise silent. Called on every resume and every 5 min. */
     fun checkUpdate(manual: Boolean) {
-        val token = prefs.ghToken
-        if (token.isBlank()) {
-            if (manual) say("Укажите GitHub-токен")
-            return
-        }
+        val token = prefs.ghToken // blank = anonymous (public repo)
         if (checking && !manual) return
         checking = true
         appScope.launch {

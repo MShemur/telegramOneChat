@@ -31,20 +31,25 @@ object Updater {
             instanceFollowRedirects = false // redirects are followed by hand, without the token
             connectTimeout = 15_000
             readTimeout = 30_000
-            if (token != null) setRequestProperty("Authorization", "Bearer $token")
+            if (!token.isNullOrBlank()) setRequestProperty("Authorization", "Bearer $token")
             setRequestProperty("Accept", accept)
             setRequestProperty("X-GitHub-Api-Version", "2022-11-28")
             setRequestProperty("User-Agent", "onechat-app")
         }
 
     /** Latest release with an APK, or null if the latest release is not an app build. */
-    fun latest(token: String): Release? {
+    /** [token] may be blank: a public repo needs none (60 anonymous requests per hour are enough). */
+    fun latest(token: String?): Release? {
         val c = open("https://api.github.com/repos/$REPO/releases/latest", token, "application/vnd.github+json")
         try {
             when (c.responseCode) {
                 200 -> {}
                 401 -> throw UpdateException("GitHub не принял токен (HTTP 401)")
-                404 -> throw UpdateException("Релиз не найден: нет сборок или у токена нет доступа к $REPO")
+                403, 429 -> throw UpdateException("GitHub временно ограничил запросы (HTTP ${c.responseCode})")
+                404 -> throw UpdateException(
+                    if (token.isNullOrBlank()) "Релиз не найден: нет сборок или репозиторий $REPO приватный (нужен токен)"
+                    else "Релиз не найден: нет сборок или у токена нет доступа к $REPO"
+                )
                 else -> throw UpdateException("GitHub: HTTP ${c.responseCode}")
             }
             val o = JSONObject(c.inputStream.bufferedReader().use { it.readText() })
@@ -61,7 +66,7 @@ object Updater {
         }
     }
 
-    fun download(ctx: Context, token: String, rel: Release, onProgress: (Float) -> Unit): File {
+    fun download(ctx: Context, token: String?, rel: Release, onProgress: (Float) -> Unit): File {
         val dir = File(ctx.cacheDir, "updates").apply { mkdirs(); listFiles()?.forEach { it.delete() } }
         val f = File(dir, "onechat-${rel.versionName}.apk")
         var url = rel.assetUrl
