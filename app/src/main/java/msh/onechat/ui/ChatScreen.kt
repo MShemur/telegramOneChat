@@ -84,6 +84,8 @@ fun ChatScreen(client: TdClient, chatId: Long, onSwitchChat: () -> Unit) {
     }
 
     var menuOpen by remember { mutableStateOf(false) }
+    var updatesOpen by remember { mutableStateOf(false) }
+    if (updatesOpen) UpdateDialog(appCtx.applicationContext as msh.onechat.OneChatApp) { updatesOpen = false }
 
     CompositionLocalProvider(LocalTd provides client, LocalPlayback provides playback) {
     Box(Modifier.fillMaxSize()) {
@@ -99,6 +101,10 @@ fun ChatScreen(client: TdClient, chatId: Long, onSwitchChat: () -> Unit) {
                         DropdownMenuItem(text = { Text("Сменить чат") }, onClick = {
                             menuOpen = false
                             onSwitchChat()
+                        })
+                        DropdownMenuItem(text = { Text("Обновления…") }, onClick = {
+                            menuOpen = false
+                            updatesOpen = true
                         })
                         DropdownMenuItem(text = { Text("Выйти из аккаунта") }, onClick = {
                             menuOpen = false

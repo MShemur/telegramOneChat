@@ -4,6 +4,8 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.systemBarsPadding
@@ -20,6 +22,7 @@ import msh.onechat.ui.ApiKeysScreen
 import msh.onechat.ui.AuthScreen
 import msh.onechat.ui.ChatPickerScreen
 import msh.onechat.ui.ChatScreen
+import msh.onechat.ui.UpdateBar
 import org.drinkless.tdlib.TdApi
 
 class MainActivity : ComponentActivity() {
@@ -28,9 +31,19 @@ class MainActivity : ComponentActivity() {
         val app = application as OneChatApp
         setContent {
             MaterialTheme(colorScheme = if (isSystemInDarkTheme()) darkColorScheme() else lightColorScheme()) {
-                Surface(Modifier.fillMaxSize().systemBarsPadding().imePadding()) { Root(app) }
+                Surface(Modifier.fillMaxSize().systemBarsPadding().imePadding()) {
+                    Column {
+                        UpdateBar(app)
+                        Box(Modifier.weight(1f)) { Root(app) }
+                    }
+                }
             }
         }
+    }
+
+    override fun onStart() {
+        super.onStart()
+        (application as OneChatApp).checkUpdate(manual = false)
     }
 }
 

@@ -18,6 +18,11 @@ class Prefs(context: Context) {
         get() = sp.getLong("chatId", 0L)
         set(v) = sp.edit().putLong("chatId", v).apply()
 
+    /** Fine-grained GitHub token (Contents: read on the app repo) for update checks. */
+    var ghToken: String
+        get() = sp.getString("ghToken", "") ?: ""
+        set(v) = sp.edit().putString("ghToken", v).apply()
+
     val hasKeys: Boolean get() = apiId != 0 && apiHash.isNotBlank()
 
     fun clearKeys() = sp.edit().remove("apiId").remove("apiHash").apply()
