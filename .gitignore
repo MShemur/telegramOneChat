@@ -1,0 +1,19 @@
+# build output and caches
+.gradle/
+build/
+app/build/
+local.properties
+.idea/
+*.iml
+.kotlin/
+
+# signing key: only on the PC (app/signing) and as GitHub secrets
+app/signing/
+
+# TDLib native library: CI takes it from the "tdlib" release
+app/src/main/jniLibs/**/*.so
+
+# built APKs go to GitHub Releases, not git
+*.apk
+
+*.lnk
