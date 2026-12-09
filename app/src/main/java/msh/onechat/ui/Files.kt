@@ -44,7 +44,8 @@ val TdApi.File?.progress: Float?
 fun rememberTdFile(file: TdApi.File?, download: Boolean = true): State<TdApi.File?> {
     val td = LocalTd.current
     val id = file?.id ?: -1
-    val flow = remember(id) { td.files.map { it[id] }.distinctUntilChanged() }
+    // Files TDLib never reported via UpdateFile (e.g. already in the cache) keep the state from the message.
+    val flow = remember(id) { td.files.map { it[id] ?: file }.distinctUntilChanged() }
     val state = flow.collectAsState(initial = td.files.value[id] ?: file)
     LaunchedEffect(id, download) {
         if (file != null && download) td.download(td.files.value[id] ?: file)

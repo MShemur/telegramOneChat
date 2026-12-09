@@ -40,6 +40,11 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.runtime.produceState
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.gestures.detectTransformGestures
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -142,12 +147,69 @@ private fun PhotoView(photo: TdApi.Photo) {
         return
     }
     val f by rememberTdFile(size.photo)
+    var full by remember { mutableStateOf(false) }
     val ratio = if (size.width > 0 && size.height > 0) size.width.toFloat() / size.height else 1f
     val mod = Modifier.width(260.dp).aspectRatio(ratio.coerceIn(0.4f, 2.5f)).clip(RoundedCornerShape(8.dp))
+        .clickable { full = true }
     val path = f.readyPath
-    Box(mod) {
+    Box(mod, Alignment.Center) {
         MiniThumb(photo.minithumbnail, Modifier.fillMaxSize())
         if (path != null) AsyncImage(File(path), null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+        else if (f?.local?.isDownloadingActive == true) CircularProgressIndicator(color = Color.White)
+    }
+    if (full) FullscreenPhoto(photo, preview = path) { full = false }
+}
+
+/** Largest size of the photo, pinch to zoom, double tap to reset; the chat preview is shown until it loads. */
+@Composable
+private fun FullscreenPhoto(photo: TdApi.Photo, preview: String?, onClose: () -> Unit) {
+    Dialog(
+        onDismissRequest = onClose,
+        properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false),
+    ) {
+        BackHandler(onBack = onClose)
+        val big = photo.sizes.maxByOrNull { it.width.toLong() * it.height }
+        val f by rememberTdFile(big?.photo)
+        val path = f.readyPath ?: preview
+        var scale by remember { mutableFloatStateOf(1f) }
+        var offset by remember { mutableStateOf(Offset.Zero) }
+        Box(
+            Modifier.fillMaxSize().background(Color.Black)
+                .pointerInput(Unit) {
+                    detectTransformGestures { _, pan, zoom, _ ->
+                        scale = (scale * zoom).coerceIn(1f, 6f)
+                        offset = if (scale == 1f) Offset.Zero else offset + pan
+                    }
+                }
+                .pointerInput(Unit) {
+                    detectTapGestures(onDoubleTap = { scale = 1f; offset = Offset.Zero })
+                },
+        ) {
+            if (path != null) {
+                AsyncImage(
+                    File(path), null,
+                    Modifier.fillMaxSize().graphicsLayer {
+                        scaleX = scale; scaleY = scale
+                        translationX = offset.x; translationY = offset.y
+                    },
+                    contentScale = ContentScale.Fit,
+                )
+            } else {
+                MiniThumb(photo.minithumbnail, Modifier.fillMaxSize())
+            }
+            if (f.readyPath == null) {
+                val p = f.progress
+                Column(Modifier.align(Alignment.Center), horizontalAlignment = Alignment.CenterHorizontally) {
+                    CircularProgressIndicator(color = Color.White)
+                    if (p != null) Text("${(p * 100).toInt()}%", color = Color.White, modifier = Modifier.padding(top = 8.dp))
+                }
+            }
+            Box(
+                Modifier.align(Alignment.TopEnd).padding(16.dp).size(44.dp)
+                    .background(Color.Black.copy(alpha = 0.55f), CircleShape).clickable(onClick = onClose),
+                Alignment.Center,
+            ) { Icon(IconClose, "Закрыть", tint = Color.White, modifier = Modifier.size(24.dp)) }
+        }
     }
 }
 
