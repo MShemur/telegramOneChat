@@ -39,8 +39,17 @@ import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.runtime.produceState
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.airbnb.lottie.compose.LottieAnimation
+import com.airbnb.lottie.compose.LottieCompositionSpec
+import com.airbnb.lottie.compose.LottieConstants
+import com.airbnb.lottie.compose.rememberLottieComposition
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import java.util.zip.GZIPInputStream
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
@@ -88,6 +97,11 @@ fun MessageContentView(content: TdApi.MessageContent, color: Color, messageId: L
             Caption(content.caption, color)
         }
         is TdApi.MessageSticker -> StickerView(content.sticker)
+        is TdApi.MessageAnimatedEmoji -> {
+            val st = content.animatedEmoji?.sticker
+            if (st != null) StickerView(st, 120.dp) else Text(content.emoji, fontSize = 56.sp)
+        }
+        is TdApi.MessageDice -> Text("${content.emoji} ${content.value}", color = color, fontSize = 32.sp)
         else -> Text("[не поддерживается: ${content.javaClass.simpleName}]", color = color)
     }
 }
@@ -338,16 +352,61 @@ private fun VoiceNoteView(note: TdApi.VoiceNote, key: Long, color: Color) {
 
 // ---------------------------------------------------------------- sticker
 
+/**
+ * WebP: the image itself. TGS (Lottie, gzipped JSON): animated. WebM (video sticker): its static
+ * thumbnail, since the hardware decoders drop the alpha channel. The emoji is shown until the file is ready.
+ */
 @Composable
-private fun StickerView(s: TdApi.Sticker) {
-    if (s.format is TdApi.StickerFormatWebp) {
-        val f by rememberTdFile(s.sticker)
-        val path = f.readyPath
-        Box(Modifier.size(160.dp), Alignment.Center) {
-            if (path != null) AsyncImage(File(path), s.emoji, Modifier.fillMaxSize(), contentScale = ContentScale.Fit)
-            else Text(s.emoji, fontSize = 48.sp)
+private fun StickerView(s: TdApi.Sticker, size: Dp = 160.dp) {
+    Box(Modifier.size(size), Alignment.Center) {
+        when (s.format) {
+            is TdApi.StickerFormatWebp -> StickerImage(s.sticker, s.emoji, size)
+            is TdApi.StickerFormatTgs -> TgsSticker(s.sticker, s.emoji, size)
+            else -> {
+                val t = s.thumbnail
+                if (t != null && (t.format is TdApi.ThumbnailFormatWebp || t.format is TdApi.ThumbnailFormatJpeg)) {
+                    StickerImage(t.file, s.emoji, size)
+                } else if (t != null && t.format is TdApi.ThumbnailFormatTgs) {
+                    TgsSticker(t.file, s.emoji, size)
+                } else {
+                    EmojiFallback(s.emoji, size)
+                }
+            }
         }
+    }
+}
+
+@Composable
+private fun EmojiFallback(emoji: String, size: Dp) = Text(emoji, fontSize = (size.value * 0.4f).sp)
+
+@Composable
+private fun StickerImage(file: TdApi.File, emoji: String, size: Dp) {
+    val f by rememberTdFile(file)
+    val path = f.readyPath
+    if (path != null) AsyncImage(File(path), emoji, Modifier.fillMaxSize(), contentScale = ContentScale.Fit)
+    else EmojiFallback(emoji, size)
+}
+
+@Composable
+private fun TgsSticker(file: TdApi.File, emoji: String, size: Dp) {
+    val f by rememberTdFile(file)
+    val path = f.readyPath
+    val json by produceState<String?>(null, path) {
+        value = if (path == null) null else withContext(Dispatchers.IO) {
+            try {
+                GZIPInputStream(File(path).inputStream()).bufferedReader().use { it.readText() }
+            } catch (e: Exception) {
+                null
+            }
+        }
+    }
+    val comp by rememberLottieComposition(
+        if (json != null) LottieCompositionSpec.JsonString(json!!) else LottieCompositionSpec.JsonString("{}"),
+        cacheKey = path,
+    )
+    if (json != null && comp != null) {
+        LottieAnimation(comp, iterations = LottieConstants.IterateForever, modifier = Modifier.fillMaxSize())
     } else {
-        Text(s.emoji, fontSize = 64.sp)
+        EmojiFallback(emoji, size)
     }
 }

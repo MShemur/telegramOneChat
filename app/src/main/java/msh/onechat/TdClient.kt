@@ -73,6 +73,7 @@ class TdClient(
     private fun onUpdate(obj: TdApi.Object) {
         if (obj is TdApi.UpdateAuthorizationState) {
             val st = obj.authorizationState
+            Log.i(TAG, "auth state: ${st.javaClass.simpleName}")
             _authState.value = st
             if (st is TdApi.AuthorizationStateWaitTdlibParameters) sendParameters()
         }

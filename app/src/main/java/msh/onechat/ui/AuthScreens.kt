@@ -2,7 +2,11 @@ package msh.onechat.ui
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -207,4 +211,13 @@ private fun ErrorAndButton(error: String?, busy: Boolean, label: String, onClick
     }
     Spacer(Modifier.height(16.dp))
     Button(onClick = onClick, enabled = !busy) { Text(label) }
+    if (busy) {
+        // Checking a 2FA password (and the first sync after login) can take a while: show that we are working.
+        Spacer(Modifier.height(12.dp))
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
+            Spacer(Modifier.width(8.dp))
+            Text("Проверяю… это может занять до минуты", style = MaterialTheme.typography.bodySmall)
+        }
+    }
 }
